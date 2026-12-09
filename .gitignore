@@ -1,0 +1,9 @@
+# 本地直接运行时的数据目录（Docker 使用命名卷 archive-mailbox-data）
+data/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+*.log
+.pytest_cache/

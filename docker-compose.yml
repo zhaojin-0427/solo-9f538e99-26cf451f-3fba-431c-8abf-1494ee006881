@@ -1,0 +1,35 @@
+services:
+  mailbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: archive-mailbox:1.0.0
+    container_name: archive-mailbox
+    # 崩溃演练需要“强停后保持停止、再用原卷手动重启”的确定时序；
+    # 日常如需开机自启可改为 unless-stopped（恢复逻辑在任何重启方式下都生效）
+    restart: "no"
+    # 主端口 8080；同时在宿主机 8000 上发布一份，兼容按 8000 探测的调用方
+    ports:
+      - "${MAILBOX_HOST_PORT:-8080}:8080"
+      - "8000:8080"
+    environment:
+      MAILBOX_DATA_DIR: /data
+      MAILBOX_HOST: 0.0.0.0
+      MAILBOX_PORT: "8080"
+      # 原件卷容量上限（字节），可在运行时用 PUT /api/admin/capacity 调整并持久化
+      MAILBOX_CAPACITY_BYTES: "${MAILBOX_CAPACITY_BYTES:-1073741824}"
+      MAILBOX_MAX_BODY_BYTES: "${MAILBOX_MAX_BODY_BYTES:-268435456}"
+    volumes:
+      - archive-mailbox-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 3s
+      retries: 12
+
+# “原卷”：所有 .eml 原件与 mailbox.db 都在这个命名卷里；
+# docker compose restart / kill + up 都会保留；请勿在演练后加 -v 执行 down。
+volumes:
+  archive-mailbox-data:
+    name: archive-mailbox-data
